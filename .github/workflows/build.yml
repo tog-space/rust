@@ -1,0 +1,42 @@
+name: Rust 4 Target Per File
+on:
+  push:
+    branches: [ tools ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Rust Minimal
+        run: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          
+      - name: Add 4 Targets
+        run: |
+          rustup target add x86_64-unknown-linux-gnu
+          rustup target add wasm32-unknown-unknown
+          rustup target add wasm32-wasi
+          rustup target add aarch64-linux-android
+
+      - name: Bersihin Sampah
+        run: rustup component remove rust-docs clippy || true
+
+      - name: Pack Per Target
+        run: |
+          cd ~/.rustup/toolchains/
+          tar -cJf rust-x86_64-linux.tar.xz stable-x86_64-unknown-linux-gnu
+          cp -r stable-x86_64-unknown-linux-gnu rust-temp
+          cd rust-temp && rm -rf lib/rustlib/aarch64-unknown-linux-gnu && cd ..
+          tar -cJf rust-wasm-wasi-android.tar.xz rust-temp
+
+      - name: Upload Artifact Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-x86_64-linux
+          path: ~/.rustup/toolchains/rust-x86_64-linux.tar.xz
+
+      - name: Upload Artifact WASM-WASI-ANDROID
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-wasm-wasi-android
+          path: ~/.rustup/toolchains/rust-wasm-wasi-android.tar.xz
