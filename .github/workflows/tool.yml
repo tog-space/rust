@@ -25,7 +25,7 @@ jobs:
 
       - name: Remove Bloat
         run: |
-          rustup component remove rust-docs rust-src clippy rust-analyzer
+          rustup component remove rust-docs rust-src clippy rust-analyzer || true
           rm -rf ~/.rustup/toolchains/*/share/doc
           rm -rf ~/.rustup/toolchains/*/lib/rustlib/*/codegen-backends
           rm -rf ~/.rustup/toolchains/*/lib/rustlib/{i686,i386}*
