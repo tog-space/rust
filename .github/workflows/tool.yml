@@ -1,0 +1,54 @@
+name: Build Rust Slim Toolchain
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rustup
+        run: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+        env:
+          CARGO_HOME: /home/runner/.cargo
+          RUSTUP_HOME: /home/runner/.rustup
+
+      - name: Add Targets
+        run: |
+          rustup target add aarch64-linux-android
+          rustup target add x86_64-unknown-linux-gnu
+          rustup target add aarch64-unknown-linux-gnu
+          rustup target add wasm32-unknown-unknown
+          rustup target add wasm32-wasip1
+
+      - name: Remove Bloat
+        run: |
+          rustup component remove rust-docs rust-src clippy rust-analyzer
+          rm -rf ~/.rustup/toolchains/*/share/doc
+          rm -rf ~/.rustup/toolchains/*/lib/rustlib/*/codegen-backends
+          rm -rf ~/.rustup/toolchains/*/lib/rustlib/{i686,i386}*
+
+      - name: Test Proc-Macro + WASM
+        run: |
+          cargo new test-slim && cd test-slim
+          cargo add serde --features derive
+          echo 'use serde::{Serialize, Deserialize}; #[derive(Serialize, Deserialize)] struct Test {a: i32}' > src/lib.rs
+          cargo build --target x86_64-unknown-linux-gnu
+          cargo add wasm-bindgen
+          echo '#[wasm_bindgen] pub fn test() {}' >> src/lib.rs
+          cargo build --target wasm32-unknown-unknown
+          echo "✅ Proc-macro + WASM OK"
+
+      - name: Pack Toolchain
+        run: |
+          cd ~/.rustup/toolchains/
+          tar -cJf $GITHUB_WORKSPACE/rust-slim-all.tar.xz *
+          ls -lh $GITHUB_WORKSPACE/rust-slim-all.tar.xz
+
+      - name: Upload Toolchain
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-slim-all
+          path: rust-slim-all.tar.xz
